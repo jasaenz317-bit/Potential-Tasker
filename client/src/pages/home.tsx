@@ -1,23 +1,28 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Check, Trash2, Circle, CheckCircle2 } from "lucide-react";
+import { Plus, Check, Trash2, Circle, CheckCircle2, Calendar, Clock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { format } from "date-fns";
 
 interface Todo {
   id: string;
   text: string;
   completed: boolean;
   createdAt: Date;
+  dueDate: string | null;
+  dueTime: string | null;
 }
 
 export default function Home() {
   const [todos, setTodos] = useState<Todo[]>([
-    { id: "1", text: "Design the landing page", completed: true, createdAt: new Date() },
-    { id: "2", text: "Build the component library", completed: false, createdAt: new Date() },
-    { id: "3", text: "Write documentation", completed: false, createdAt: new Date() },
+    { id: "1", text: "Design the landing page", completed: true, createdAt: new Date(), dueDate: null, dueTime: null },
+    { id: "2", text: "Build the component library", completed: false, createdAt: new Date(), dueDate: "2026-01-10", dueTime: "14:00" },
+    { id: "3", text: "Write documentation", completed: false, createdAt: new Date(), dueDate: "2026-01-12", dueTime: null },
   ]);
   const [newTodo, setNewTodo] = useState("");
+  const [newDueDate, setNewDueDate] = useState("");
+  const [newDueTime, setNewDueTime] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "completed">("all");
 
   const addTodo = () => {
@@ -29,10 +34,28 @@ export default function Home() {
           text: newTodo.trim(),
           completed: false,
           createdAt: new Date(),
+          dueDate: newDueDate || null,
+          dueTime: newDueTime || null,
         },
       ]);
       setNewTodo("");
+      setNewDueDate("");
+      setNewDueTime("");
     }
+  };
+
+  const formatDueDate = (date: string | null, time: string | null) => {
+    if (!date) return null;
+    const dateObj = new Date(date + "T00:00:00");
+    let formatted = format(dateObj, "MMM d");
+    if (time) {
+      const [hours, minutes] = time.split(":");
+      const h = parseInt(hours);
+      const ampm = h >= 12 ? "PM" : "AM";
+      const hour12 = h % 12 || 12;
+      formatted += ` at ${hour12}:${minutes} ${ampm}`;
+    }
+    return formatted;
   };
 
   const toggleTodo = (id: string) => {
@@ -89,25 +112,49 @@ export default function Home() {
                 e.preventDefault();
                 addTodo();
               }}
-              className="flex gap-3"
+              className="space-y-3"
             >
-              <Input
-                data-testid="input-new-todo"
-                type="text"
-                placeholder="What needs to be done?"
-                value={newTodo}
-                onChange={(e) => setNewTodo(e.target.value)}
-                className="flex-1 h-12 text-base bg-muted/50 border-input placeholder:text-muted-foreground/60"
-              />
-              <Button
-                data-testid="button-add-todo"
-                type="submit"
-                size="lg"
-                className="h-12 px-5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm"
-              >
-                <Plus className="w-5 h-5 mr-1" />
-                Add
-              </Button>
+              <div className="flex gap-3">
+                <Input
+                  data-testid="input-new-todo"
+                  type="text"
+                  placeholder="What needs to be done?"
+                  value={newTodo}
+                  onChange={(e) => setNewTodo(e.target.value)}
+                  className="flex-1 h-12 text-base bg-muted/50 border-input placeholder:text-muted-foreground/60"
+                />
+                <Button
+                  data-testid="button-add-todo"
+                  type="submit"
+                  size="lg"
+                  className="h-12 px-5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm"
+                >
+                  <Plus className="w-5 h-5 mr-1" />
+                  Add
+                </Button>
+              </div>
+              <div className="flex gap-3 items-center">
+                <div className="flex items-center gap-2 flex-1">
+                  <Calendar className="w-4 h-4 text-muted-foreground" />
+                  <Input
+                    data-testid="input-due-date"
+                    type="date"
+                    value={newDueDate}
+                    onChange={(e) => setNewDueDate(e.target.value)}
+                    className="h-10 bg-muted/50 border-input text-sm"
+                  />
+                </div>
+                <div className="flex items-center gap-2 flex-1">
+                  <Clock className="w-4 h-4 text-muted-foreground" />
+                  <Input
+                    data-testid="input-due-time"
+                    type="time"
+                    value={newDueTime}
+                    onChange={(e) => setNewDueTime(e.target.value)}
+                    className="h-10 bg-muted/50 border-input text-sm"
+                  />
+                </div>
+              </div>
             </form>
           </div>
 
@@ -153,16 +200,27 @@ export default function Home() {
                         <Circle className="w-6 h-6 text-muted-foreground/40 hover:text-primary/60" />
                       )}
                     </button>
-                    <span
-                      data-testid={`text-todo-${todo.id}`}
-                      className={`flex-1 text-base transition-all ${
-                        todo.completed
-                          ? "line-through text-muted-foreground"
-                          : "text-foreground"
-                      }`}
-                    >
-                      {todo.text}
-                    </span>
+                    <div className="flex-1 min-w-0">
+                      <span
+                        data-testid={`text-todo-${todo.id}`}
+                        className={`block text-base transition-all ${
+                          todo.completed
+                            ? "line-through text-muted-foreground"
+                            : "text-foreground"
+                        }`}
+                      >
+                        {todo.text}
+                      </span>
+                      {(todo.dueDate || todo.dueTime) && (
+                        <span
+                          data-testid={`text-due-${todo.id}`}
+                          className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5"
+                        >
+                          <Calendar className="w-3 h-3" />
+                          {formatDueDate(todo.dueDate, todo.dueTime)}
+                        </span>
+                      )}
+                    </div>
                     <button
                       data-testid={`button-delete-${todo.id}`}
                       onClick={() => deleteTodo(todo.id)}
